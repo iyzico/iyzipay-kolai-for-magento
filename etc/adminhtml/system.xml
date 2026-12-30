@@ -12,7 +12,9 @@
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" canRestore="1">
                     <label>Entegrasyon aktif</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment><![CDATA[Kapalıyken Kolai uçları isteği reddeder. Uç adresi: <code>https://magaza-adresiniz/kolai/v1</code>]]></comment>
+                    <comment>
+                        <model>Iyzico\Kolai\Model\Config\EndpointComment</model>
+                    </comment>
                 </field>
             </group>
 
