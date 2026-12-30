@@ -10,6 +10,7 @@ use Iyzico\Kolai\Model\Order\OrderCreator;
 use Iyzico\Kolai\Model\Order\OrderFormatter;
 use Iyzico\Kolai\Model\Order\OrderUpdater;
 use Iyzico\Kolai\Model\Order\StatusMap;
+use Iyzico\Kolai\Model\Payment\OrderLock;
 use Iyzico\Kolai\Model\Payment\PaymentMethod;
 use Kolai\Exception\Errors;
 use Kolai\Exception\KolaiException;
@@ -26,6 +27,9 @@ use Magento\Sales\Model\Order;
  */
 class Orders
 {
+    /** Seconds a PATCH waits for another one on the same order; as in WooCommerce. */
+    private const UPDATE_LOCK_WAIT = 10;
+
     private StatusMap $statusMap;
 
     private OrderCreator $creator;
@@ -36,18 +40,22 @@ class Orders
 
     private OrderRepositoryInterface $orderRepository;
 
+    private OrderLock $lock;
+
     public function __construct(
         StatusMap $statusMap,
         OrderCreator $creator,
         OrderUpdater $updater,
         OrderFormatter $formatter,
-        OrderRepositoryInterface $orderRepository
+        OrderRepositoryInterface $orderRepository,
+        OrderLock $lock
     ) {
         $this->statusMap       = $statusMap;
         $this->creator         = $creator;
         $this->updater         = $updater;
         $this->formatter       = $formatter;
         $this->orderRepository = $orderRepository;
+        $this->lock            = $lock;
     }
 
     public function types(ApiRequest $request): Result
@@ -78,9 +86,19 @@ class Orders
      */
     public function update(ApiRequest $request): Result
     {
-        $order = $this->updater->update($this->load($request->param('id')), $request->body());
+        $orderId = (int) $request->param('id');
+        if (!$this->lock->acquire($orderId, OrderLock::UPDATE, self::UPDATE_LOCK_WAIT)) {
+            throw Errors::serviceUnavailable('Order is being updated, please retry');
+        }
 
-        return new Result($this->formatter->detail($order));
+        try {
+            // Loaded under the lock, so an update that just finished is seen.
+            $order = $this->updater->update($this->load($request->param('id')), $request->body());
+
+            return new Result($this->formatter->detail($order));
+        } finally {
+            $this->lock->release($orderId, OrderLock::UPDATE);
+        }
     }
 
     /**

@@ -254,7 +254,7 @@ istekle (veya Kolai'den bir test isteğiyle) doğrulayın; boşlarsa imzalı ist
 | Aldığınız yanıt | Anlamı |
 |---|---|
 | `401` + `Missing or invalid authorization header` | ✅ Doğru |
-| `503` + `1003` | *Entegrasyon aktif* = Hayır |
+| `503` + `1003` | *Entegrasyon aktif* = Hayır (mesaj `Order is being updated` ise sipariş o anda güncelleniyor; tekrar deneyin) |
 | `404` + Magento'nun HTML 404 sayfası | İstek modüle ulaşmıyor: modül etkin değil, önbellek temizlenmedi ya da mağaza kodu URL'de olmasına rağmen yolda yok |
 | `200` + veri | ⛔ Kimlik doğrulama devre dışı — derhal iyzico'ya bildirin |
 

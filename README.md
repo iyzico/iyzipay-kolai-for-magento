@@ -54,7 +54,7 @@ Tüm uçlar aşağıdaki zarfla döner:
 | `1000` | 500 | Internal error |
 | `1001` | 400 | Bad request (geçersiz JSON gövde, geçersiz `modified_after`) |
 | `1002` | 404 | Not found (bilinmeyen rota, sipariş yok, aydınlatma metni yok) |
-| `1003` | 503 | Service unavailable — entegrasyon kapalı |
+| `1003` | 503 | Service unavailable — entegrasyon kapalı ya da sipariş o anda güncelleniyor (`PATCH /orders`, tekrar deneyin) |
 | `1004` | 503 | Store inactive — Magento modülünde kullanılmaz (WooCommerce'e özgü) |
 | `1005` | 401 | Unauthorized |
 | **2xxx – Ürün** | | |

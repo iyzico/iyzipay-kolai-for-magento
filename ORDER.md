@@ -15,6 +15,7 @@ Genel yanıt formatı ve hata kodları için [README.md](README.md) dosyasına b
 | `3000` | 400 | Fatura veya teslimat adresinde `countryId`/`cityId` eksik |
 | `2001` / `2004` | 404 / 400 | Ürün yok / ürün satırı geçersiz (bkz. [SHIPPING.md](SHIPPING.md#response-invalid-product-list)) |
 | `1002` | 404 | Sipariş yok ya da Kolai ile oluşturulmamış |
+| `1003` | 503 | Sipariş o anda başka bir `PATCH` ile güncelleniyor; tekrar deneyin |
 
 ---
 
@@ -397,6 +398,10 @@ Sipariş yoksa, ID sayı değilse veya sipariş Kolai siparişi değilse:
 
 Siparişin durumunu günceller ve isteğe bağlı olarak iyzico ödeme bilgilerini
 kaydeder. Yalnızca Kolai siparişlerinde çalışır.
+
+Aynı siparişe gelen `PATCH` istekleri **sırayla** işlenir; sonraki istek öncekinin
+sonucunu görür. Önceki istek 10 saniye içinde bitmezse sonraki `503` + `1003`
+(`Order is being updated, please retry`) alır ve tekrar denenebilir.
 
 ### Request
 
