@@ -220,6 +220,17 @@ Iyzico/Kolai/
 
 ## Sürüm Notları
 
+### 1.0.2
+- Varyant ID'si ile sorgu: `GET /products/{id}` ve `GET /products?ids=` artık
+  varyantın kendisini (ID, fiyat, stok) döner; "tek başına görünmez" varyantlar
+  da üst ürünü etkin ve görünürse sonuç verir. Yanıta üst ürünün ID'si
+  `itemGroupId` olarak eklenir
+  (bkz. [PRODUCT.md](PRODUCT.md#varyant-idsi-ile-sorgu)).
+- Yorumlar: varyant ID'si ile istenen yorumlarda üst ürünün yorumları döner.
+- `variations[].id` artık string (`kolai-php` 1.1.1 ve üstü ile).
+- Aynı siparişe eşzamanlı gelen `PATCH /orders/{id}` istekleri sırayla işlenir
+  (bkz. [ORDER.md](ORDER.md)).
+
 ### 1.0.1
 - Dökümantasyon WooCommerce eklentisindeki yapıya ayrıldı: README indeks;
   AUTH, PRODUCT, SHIPPING, ORDER, CONTRACT, REVIEW, REFUND, LOGS ve KURULUM

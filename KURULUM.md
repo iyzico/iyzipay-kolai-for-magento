@@ -353,7 +353,7 @@ canlıya alınabilir bilgisini gönderin.
 >
 > - Merchant Panel: production XML aktif, Google Merchant XML onaylı, Kolai ile
 >   Ürün Satışı aktif, Base URL + altyapı sağlayıcısı + API/Secret Key tanımlı.
-> - Magento: iyzico Kolai for Magento v1.0.1 kurulu ve aktif; Kolai API
+> - Magento: iyzico Kolai for Magento v1.0.2 kurulu ve aktif; Kolai API
 >   anahtarları, iyzico iade/iptal anahtarları (ortam: canlı), satıcı ve sözleşme
 >   bilgileri (VKN/MERSİS, teslim ve cayma süreleri, aydınlatma metni) girildi.
 > - Doğrulama: `/kolai/v1` uçları imza doğrulamasıyla yanıt veriyor; test ürün
