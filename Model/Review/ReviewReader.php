@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Iyzico\Kolai\Model\Review;
 
 use Iyzico\Kolai\Model\Log\Logger;
+use Iyzico\Kolai\Model\Product\VariantParentResolver;
 use Kolai\Exception\Errors;
 use Kolai\Exception\KolaiException;
 use Magento\Framework\App\ResourceConnection;
@@ -49,16 +50,26 @@ class ReviewReader
 
     private StoreManagerInterface $storeManager;
 
+    private VariantParentResolver $variantParents;
+
     private Logger $logger;
 
-    public function __construct(ResourceConnection $resource, StoreManagerInterface $storeManager, Logger $logger)
-    {
-        $this->resource     = $resource;
-        $this->storeManager = $storeManager;
-        $this->logger       = $logger;
+    public function __construct(
+        ResourceConnection $resource,
+        StoreManagerInterface $storeManager,
+        VariantParentResolver $variantParents,
+        Logger $logger
+    ) {
+        $this->resource       = $resource;
+        $this->storeManager   = $storeManager;
+        $this->variantParents = $variantParents;
+        $this->logger         = $logger;
     }
 
     /**
+     * Shoppers review the configurable, so a variant id returns its parent's
+     * reviews; without a reachable parent it returns the product's own.
+     *
      * @return array{items:array<int,array<string,mixed>>,total:int,page:int,perPage:int}
      * @throws KolaiException
      */
@@ -82,6 +93,12 @@ class ReviewReader
 
         if ($status === 'trash') {
             return ['items' => [], 'total' => 0, 'page' => $page, 'perPage' => $perPage];
+        }
+
+        $requestedId = $productId;
+        $parent      = $this->variantParents->resolve([$productId])[$productId] ?? null;
+        if ($parent !== null) {
+            $productId = (int) $parent->getId();
         }
 
         $connection = $this->resource->getConnection();
@@ -109,6 +126,7 @@ class ReviewReader
 
         $this->logger->info('kolai.review: list query finished', [
             'product_id'  => $productId,
+            'requested'   => $requestedId,
             'status'      => $status,
             'rating'      => $rating,
             'count'       => count($items),

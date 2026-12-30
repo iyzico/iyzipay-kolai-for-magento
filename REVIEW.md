@@ -34,6 +34,11 @@ Bu uçlar o yapıyı okuyup WooCommerce eklentisiyle aynı hafif DTO'yu döner.
 Bir ürünün yorumlarını **sayfalı** listeler. Varsayılan olarak yalnızca **onaylı**
 yorumlar döner. Sıralama: en yeni önce.
 
+`{id}` bir configurable **alt ürünü** (varyant) ise doğrudan **üst ürünün**
+yorumları döner; yanıttaki `productId` üst ürünün ID'sidir. Üst ürün etkin ve
+görünür değilse varyantın kendi yorumlarına bakılır. Varyanta ayrıca yazılmış
+yorumlar bu listeye girmez.
+
 ### Query parametreleri
 
 | Param | Tip | Default | Açıklama |

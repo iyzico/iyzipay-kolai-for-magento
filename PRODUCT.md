@@ -10,7 +10,7 @@ Genel yanıt formatı ve hata kodları için [README.md](README.md) dosyasına b
 |---|---|---|
 | `2000` | 400 | `{id}` pozitif bir tam sayı değil |
 | `2001` | 404 | Ürün yok ya da bu website'a atanmamış |
-| `2002` | 404 | Ürün devre dışı veya katalogda/aramada görünür değil |
+| `2002` | 404 | Ürün devre dışı ya da görünür değil (görünür bir üst ürünü de yok) |
 | `2003` | 404 | Varyasyonun configurable üst ürünü bulunamadı |
 | `2004` | 400 | `ids` parametresi geçerli bir ID içermiyor |
 | `1001` | 400 | `modified_after` tarih olarak çözülemedi |
@@ -22,8 +22,27 @@ Genel yanıt formatı ve hata kodları için [README.md](README.md) dosyasına b
 Yalnızca müşterinin mağazada ulaşabileceği ürünler: **etkin**, isteğin geldiği
 **website'a atanmış** ve görünürlüğü *Katalog*, *Arama* veya *Katalog, Arama*
 olanlar. "Tek başına görünmez" (Not Visible Individually) ürünler — tipik olarak
-configurable alt ürünleri — listede yer almaz; üst ürünün `variations` alanında
-döner.
+configurable alt ürünleri — sayfalı listede yer almaz; üst ürünün `variations`
+alanında döner.
+
+### Varyant ID'si ile sorgu
+
+Feed'deki ID ana ürüne de varyanta da ait olabilir. `GET /products/{id}` ve
+`GET /products?ids=` varyant ID'siyle çağrıldığında **varyantın kendisi** döner:
+kendi `id`, fiyat ve stok bilgisiyle. "Tek başına görünmez" bir varyant için
+koşullar: kendisi **etkin**, üst ürünü **etkin ve görünür**, ikisi de isteğin
+geldiği website'ta.
+
+Görünür bir üst ürünü olan varyantta şu alanlar üst üründen gelir:
+
+| Alan | Değer |
+|---|---|
+| `itemGroupId` | Üst ürünün ID'si (string). Varyant olmayan ürünlerde dönmez |
+| `averageRating` / `reviewCount` | Üst ürünün puanı — `GET /products/{id}/reviews` da üst ürünün yorumlarını döner |
+| `link` | Varyant tek başına görünmüyorsa üst ürünün sayfası (kendi sayfası 404 verir) |
+
+Varyant birden fazla configurable'a bağlıysa görünür olanlardan ID'si en küçük
+olan kullanılır.
 
 ## Ürün Tipleri
 
@@ -89,7 +108,8 @@ görünümü için.
 | `averageRating` | number | Ortalama puan (0–5), 2 haneye yuvarlanır. Magento yüzdesi / 20. Yorum yoksa `0` |
 | `reviewCount` | int | Onaylı yorum sayısı. Yorum yoksa `0` |
 
-> Varyasyonlarda ayrı puan dönmez; puan üst ürün seviyesindedir.
+> `variations` içinde ayrı puan dönmez; varyant ID'siyle yapılan sorguda üst
+> ürünün puanı döner.
 
 ---
 
@@ -112,7 +132,7 @@ görünümü için.
 |---|---|---|---|
 | `page` | int | `1` | 1-tabanlı sayfa indeksi |
 | `per_page` | int | `100` | Sayfa başı kayıt; **maksimum 200** |
-| `ids` | csv int[] | — | Yalnızca bu ID'ler (en fazla 200); sayfalama atlanır. `ids=12,34` veya `ids[]=12&ids[]=34` |
+| `ids` | csv int[] | — | Yalnızca bu ID'ler (en fazla 200); sayfalama atlanır. `ids=12,34` veya `ids[]=12&ids[]=34`. [Varyant ID'si](#varyant-idsi-ile-sorgu) de olabilir |
 | `modified_after` | ISO-8601 | — | `updated_at` bu tarihe eşit veya sonra olan ürünler (artımlı senkron) |
 
 > Son sayfanın ötesi istenirse (`page` > `totalPages`) **boş** `data` döner —
@@ -139,7 +159,7 @@ Liste yanıtı **özet** alanları içerir. `description`, `additionalImageLinks
 ```
 id, title, link, imageLink, inStock, currency, price, salePrice,
 includedTax, taxPrice, taxPercentage, salePriceEffectiveDate,
-averageRating, reviewCount, productType, isBundle, gtin, mpn,
+averageRating, reviewCount, productType, isBundle, gtin, mpn, itemGroupId,
 productWeight, productLength, productWidth, productHeight
 ```
 
@@ -273,7 +293,7 @@ GET /kolai/v1/products/12
     "productWeight": "0.5",
     "variations": [
       {
-        "id": 101,
+        "id": "101",
         "sku": "TS-001-RED-M",
         "description": "Kırmızı / M",
         "price": "120.00",
@@ -321,7 +341,7 @@ GET /kolai/v1/products/12
 | `description` | `description` özelliği, HTML olduğu gibi |
 | `additionalImageLinks` | Medya galerisindeki etkin görseller, ana görsel hariç |
 | `variations` | Configurable'ın **etkin** alt ürünleri; diğer tiplerde `[]` |
-| `variations[].id` | Alt ürünün (simple) ID'si — `POST /orders` satırında `variationId` |
+| `variations[].id` | Alt ürünün (simple) ID'si, string — `POST /orders` satırında `variationId` |
 | `variations[].description` | Configurable özellik değerleri, ` / ` ile birleştirilir |
 | `variations[].attributes` | Her configurable özelliğin bu alt üründeki değeri (`id` = seçenek ID'si) |
 | `variations[].image` | Alt ürünün kendi görseli varsa |
@@ -333,9 +353,9 @@ GET /kolai/v1/products/12
 >   seviyede `"variationsTruncated": true` ve `"variationsMax": 100` eklenir,
 >   `product` bağlamında `warning` log üretilir.
 > - Configurable'ın `price` alanları en ucuz satılabilir alt üründen gelir.
-> - Bir alt ürün ID'si ile çağrıldığında üst ürüne yönlendirme yapılmaz; alt
->   ürün tek başına görünür değilse `2002` döner. Bunun için
->   `/products-with-variants/{id}` kullanın.
+> - Bir alt ürün ID'si ile çağrıldığında alt ürünün kendisi döner (bkz.
+>   [Varyant ID'si ile sorgu](#varyant-idsi-ile-sorgu)). Üst ürünü tüm
+>   varyasyonlarıyla almak için `/products-with-variants/{id}` kullanın.
 
 ### Bundle ürünler (`bundledItems`)
 
@@ -427,6 +447,7 @@ Yanıt yapısı `GET /products/{id}` ile aynıdır.
   bağlanmış tek bir ürün koleksiyonu sorgusundan üretilir. İstisna: sayfadaki her
   **bundle** ürün için paket seçenekleri ayrıca sorgulanır (fiyat varsayılan
   içerikten hesaplandığı için).
+- **Varyantlar**: Üst ürünler istek başına tek seferde, toplu olarak bulunur.
 - **Sert limit `per_page = 200`**, `ids` en fazla 200 ID.
 - **Lite format**: Liste yanıtı galeri, özellik ve varyasyon yüklemez.
 - **Varyasyon tavanı**: Ürün başına 100.

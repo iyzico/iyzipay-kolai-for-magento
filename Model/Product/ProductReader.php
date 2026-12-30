@@ -27,7 +27,8 @@ use Magento\Review\Model\ReviewFactory;
  *    variations and bundle contents.
  *
  * Only products a shopper could reach are exposed: enabled, in the current
- * website, visible in catalog or search.
+ * website, visible in catalog or search. A variant that is not visible on its own
+ * is reachable through its configurable, so it is served when asked for by id.
  */
 class ProductReader
 {
@@ -59,6 +60,8 @@ class ProductReader
 
     private BundleReader $bundles;
 
+    private VariantParentResolver $variantParents;
+
     private CatalogSupport $catalog;
 
     private Logger $logger;
@@ -72,6 +75,7 @@ class ProductReader
         PriceResolver $prices,
         VariationReader $variations,
         BundleReader $bundles,
+        VariantParentResolver $variantParents,
         CatalogSupport $catalog,
         Logger $logger
     ) {
@@ -83,6 +87,7 @@ class ProductReader
         $this->prices               = $prices;
         $this->variations           = $variations;
         $this->bundles              = $bundles;
+        $this->variantParents       = $variantParents;
         $this->catalog              = $catalog;
         $this->logger               = $logger;
     }
@@ -101,9 +106,10 @@ class ProductReader
         $collection->addStoreFilter($this->catalog->storeId())
             ->addAttributeToSelect($this->catalog->existingAttributes(self::SUMMARY_ATTRIBUTES))
             ->addAttributeToFilter('status', Status::STATUS_ENABLED)
-            ->addAttributeToFilter('visibility', ['in' => $this->visibility->getVisibleInSiteIds()])
             ->setOrder('entity_id', 'ASC');
 
+        $visible = ['in' => $this->visibility->getVisibleInSiteIds()];
+        $parents = [];
         if ($ids !== []) {
             if (count($ids) > self::MAX_IDS) {
                 $this->logger->warning('kolai.product: ids list capped', [
@@ -115,6 +121,15 @@ class ProductReader
             $collection->addIdFilter($ids);
             $page    = 1;
             $perPage = max(1, count($ids));
+            $parents = $this->variantParents->resolve($ids);
+        }
+        if ($parents !== []) {
+            $collection->addAttributeToFilter([
+                ['attribute' => 'visibility'] + $visible,
+                ['attribute' => 'entity_id', 'in' => array_keys($parents)],
+            ]);
+        } else {
+            $collection->addAttributeToFilter('visibility', $visible);
         }
         if ($modifiedAfter !== null) {
             $collection->addAttributeToFilter('updated_at', ['gteq' => gmdate('Y-m-d H:i:s', $modifiedAfter)]);
@@ -133,6 +148,9 @@ class ProductReader
         $this->catalog->addStock($collection);
         $collection->load();
         $this->reviewFactory->create()->appendSummary($collection);
+        if ($ids === []) {
+            $parents = $this->variantParents->resolve(array_map('intval', $collection->getLoadedIds()));
+        }
 
         $queryMs = (int) round((microtime(true) - $started) * 1000);
 
@@ -140,7 +158,11 @@ class ProductReader
         /** @var Product $product */
         foreach ($collection as $product) {
             try {
-                $items[] = $this->summary($product);
+                $items[] = $this->asVariant(
+                    $this->summary($product),
+                    $product,
+                    $parents[(int) $product->getId()] ?? null
+                );
             } catch (\Throwable $e) {
                 // One broken product must not take the whole page down.
                 $this->logger->error('kolai.product: format failed', [
@@ -163,6 +185,8 @@ class ProductReader
     }
 
     /**
+     * A variant id returns the variant itself, with its own price and stock.
+     *
      * @return array<string,mixed> Neutral detail array; bundles carry
      *         `bundled_items` (already in Kolai's camelCase item shape).
      * @throws KolaiException
@@ -170,8 +194,12 @@ class ProductReader
     public function detail(int $productId): array
     {
         $started = microtime(true);
-        $product = $this->loadVisible($productId);
-        $data    = $this->format($product);
+        $product = $this->load($productId);
+        $parent  = $this->variantParents->resolve([$productId])[$productId] ?? null;
+        if ($parent === null || (int) $product->getStatus() !== Status::STATUS_ENABLED) {
+            $this->assertVisible($product);
+        }
+        $data = $this->asVariant($this->format($product), $product, $parent);
 
         $this->logger->info('kolai.product: single product fetched', [
             'product_id'  => $productId,
@@ -235,6 +263,29 @@ class ProductReader
             'parent_id'    => (int) $parent->getId(),
             'duration_ms'  => (int) round((microtime(true) - $started) * 1000),
         ]);
+
+        return $data;
+    }
+
+    /**
+     * Fields a variant takes from its configurable: the group id, the rating
+     * (GET /products/{id}/reviews serves the parent's reviews too) and, when the
+     * variant has no page of its own, the link.
+     *
+     * @param array<string,mixed> $data
+     * @return array<string,mixed>
+     */
+    private function asVariant(array $data, Product $product, ?Product $parent): array
+    {
+        if ($parent === null) {
+            return $data;
+        }
+
+        $data['parent_id'] = (int) $parent->getId();
+        $data              = array_merge($data, $this->rating($parent->getData('rating_summary')));
+        if (!$this->isVisible($product)) {
+            $data['permalink'] = (string) $parent->getProductUrl();
+        }
 
         return $data;
     }
@@ -428,17 +479,6 @@ class ProductReader
         }
 
         return $out;
-    }
-
-    /**
-     * @throws KolaiException
-     */
-    private function loadVisible(int $productId): Product
-    {
-        $product = $this->load($productId);
-        $this->assertVisible($product);
-
-        return $product;
     }
 
     /**
