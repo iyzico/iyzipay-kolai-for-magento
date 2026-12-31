@@ -220,6 +220,10 @@ Iyzico/Kolai/
 
 ## Sürüm Notları
 
+### 1.0.3
+- Yönetim paneli: *Entegrasyon aktif* ayarının altında örnek adres yerine
+  mağazanın gerçek uç adresi gösterilir.
+
 ### 1.0.2
 - Varyant ID'si ile sorgu: `GET /products/{id}` ve `GET /products?ids=` artık
   varyantın kendisini (ID, fiyat, stok) döner; "tek başına görünmez" varyantlar
